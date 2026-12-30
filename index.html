@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Wenner ERT 2D / 3D Analiz</title>
-  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Wenner%20ERT%202D%20%2F%203D%20Analiz%22%2C%22short_name%22%3A%22Wenner%20ERT%22%2C%22start_url%22%3A%22.%2Findex.html%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230f172a%22%2C%22theme_color%22%3A%22%230f172a%22%7D" />
+  <title>Wenner ERT 2D / 3D Analiz (Çevrimdışı)</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -13,13 +14,12 @@
       --muted: #94a3b8;
       --accent: #38bdf8;
       --ok: #22c55e;
-      --warn: #f59e0b;
       --danger: #ef4444;
       --border: #334155;
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding: 14px; }
-    .wrap { max-width: 900px; margin: 0 auto; display: grid; gap: 14px; }
+    .wrap { max-width: 920px; margin: 0 auto; display: grid; gap: 14px; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
     h1 { margin: 0 0 4px; font-size: 1.25rem; }
     h2 { margin: 0 0 8px; font-size: 1.05rem; color: var(--accent); }
@@ -27,7 +27,7 @@
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; margin-top: 12px; }
     label { display: flex; flex-direction: column; gap: 4px; font-size: 0.82rem; color: var(--muted); }
     .input-row { display: grid; grid-template-columns: 1fr 72px; gap: 6px; }
-    input, select, textarea {
+    input, select {
       width: 100%; background: #0f172a; color: var(--text);
       border: 1px solid var(--border); border-radius: 8px; padding: 9px; font-size: 0.95rem;
     }
@@ -43,49 +43,41 @@
     .box { background: #0f172a; border: 1px solid var(--border); border-radius: 8px; padding: 9px; }
     .box span { display: block; font-size: 0.75rem; color: var(--muted); }
     .box strong { font-size: 1.05rem; }
-    .plot-box { width: 100%; height: 340px; background: #0f172a; border: 1px solid var(--border); border-radius: 8px; }
-    .plot-3d { width: 100%; height: 420px; background: #0f172a; border: 1px solid var(--border); border-radius: 8px; }
+    canvas.plot {
+      width: 100%; height: 350px; display: block;
+      background: #0f172a; border: 1px solid var(--border); border-radius: 8px;
+      touch-action: none;
+    }
+    canvas.plot3d { height: 420px; cursor: grab; }
+    canvas.plot3d:active { cursor: grabbing; }
     .table-wrap { overflow-x: auto; margin-top: 10px; max-height: 220px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
     table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
     th, td { padding: 7px 8px; text-align: center; border-bottom: 1px solid var(--border); }
     th { background: #0f172a; color: var(--muted); position: sticky; top: 0; }
     .note { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
     .filter-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
-    .filter-row select { width: auto; min-width: 130px; padding: 6px 8px; font-size: 0.85rem; }
+    .filter-row select { width: auto; min-width: 140px; padding: 6px 8px; font-size: 0.85rem; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <!-- GİRİŞ KARTI -->
     <div class="card">
       <h1>Wenner ERT 2D / 3D Analiz</h1>
-      <p class="sub">ρa = 2π · a · (V / I) &nbsp;|&nbsp; Derinlik: z ≈ 0.52 · a &nbsp;|&nbsp; Çoklu ölçüm otomatik birleştirilir.</p>
+      <p class="sub">ρa = 2π · a · (V / I) &nbsp;|&nbsp; Derinlik: z ≈ 0.52 · a &nbsp;|&nbsp; Tam çevrimdışı (Canvas) çizim.</p>
       <div class="grid">
-        <label>Hat Konumu X (m)
-          <input id="xVal" type="number" step="any" value="0" />
-        </label>
-        <label>Hat / Sıra Y (m)
-          <input id="yVal" type="number" step="any" value="0" />
-        </label>
-        <label>Elektrot Aralığı a (m)
-          <input id="aVal" type="number" step="any" value="2" />
-        </label>
+        <label>Hat Konumu X (m)<input id="xVal" type="number" step="any" value="0" /></label>
+        <label>Hat / Sıra Y (m)<input id="yVal" type="number" step="any" value="0" /></label>
+        <label>Elektrot Aralığı a (m)<input id="aVal" type="number" step="any" value="2" /></label>
         <label>Potansiyel (V / mV)
           <div class="input-row">
             <input id="vVal" type="number" step="any" value="120" />
-            <select id="vUnit">
-              <option value="mV" selected>mV</option>
-              <option value="V">V</option>
-            </select>
+            <select id="vUnit"><option value="mV" selected>mV</option><option value="V">V</option></select>
           </div>
         </label>
         <label>Akım (I / mA)
           <div class="input-row">
             <input id="iVal" type="number" step="any" value="50" />
-            <select id="iUnit">
-              <option value="mA" selected>mA</option>
-              <option value="A">A</option>
-            </select>
+            <select id="iUnit"><option value="mA" selected>mA</option><option value="A">A</option></select>
           </div>
         </label>
       </div>
@@ -94,7 +86,10 @@
         <button id="addBtn">Hesapla ve Ekle</button>
         <button class="ok" id="sampleBtn">Örnek 2D/3D Yükle</button>
         <button class="sec" id="csvBtn">CSV İndir</button>
+        <button class="sec" id="jsonExportBtn">JSON Yedek</button>
+        <button class="sec" id="jsonImportBtn">JSON Yükle</button>
         <button class="danger" id="clearBtn">Tümünü Temizle</button>
+        <input id="jsonFile" type="file" accept=".json,application/json" style="display:none;" />
       </div>
 
       <div class="kpi">
@@ -106,26 +101,24 @@
       </div>
     </div>
 
-    <!-- 2D GRAFİK -->
     <div class="card">
       <div class="filter-row">
         <h2 style="margin:0;">2D Kesit (Pseudosection: X - Derinlik z)</h2>
-        <select id="yFilter">
-          <option value="all">Tüm Y Hatları</option>
-        </select>
+        <select id="yFilter"><option value="all">Tüm Y Hatları</option></select>
       </div>
-      <div id="plot2d" class="plot-box"></div>
-      <p class="note">Mavi = Düşük özdirenç (nemli/kil/metalik), Kırmızı = Yüksek özdirenç (kuru kaya/boşluk).</p>
+      <canvas id="canvas2d" class="plot"></canvas>
+      <p class="note">Mavi = Düşük özdirenç, Yeşil/Sarı = Orta, Kırmızı = Yüksek özdirenç. Beyaz halkalar ölçüm noktalarıdır.</p>
     </div>
 
-    <!-- 3D GRAFİK -->
     <div class="card">
-      <h2>3D Görünür Özdirenç Dağılımı (X - Y - Derinlik z)</h2>
-      <div id="plot3d" class="plot-3d"></div>
-      <p class="note">Grafiği parmağınla döndürebilir ve yakınlaştırabilirsin. En iyi 3D görünüm için farklı Y (paralel hat) değerleri gir.</p>
+      <div class="filter-row">
+        <h2 style="margin:0;">3D Görünür Özdirenç Dağılımı (X - Y - Derinlik z)</h2>
+        <button class="sec" id="reset3dBtn" style="padding:6px 10px;font-size:0.8rem;">Açıyı Sıfırla</button>
+      </div>
+      <canvas id="canvas3d" class="plot plot3d"></canvas>
+      <p class="note">Parmağınla sürükleyerek döndürebilirsin. Farklı Y (paralel hat) değerleri 3D hacmi oluşturur.</p>
     </div>
 
-    <!-- ÖLÇÜM TABLOSU -->
     <div class="card">
       <h2>Kayıtlı Ölçümler</h2>
       <div class="table-wrap">
@@ -144,6 +137,7 @@
   <script>
     const STORAGE_KEY = "wenner_ert_2d3d_rows_v1";
     let rows = [];
+    let yaw = 0.65, pitch = 0.42, zoom = 1.0;
 
     const xEl = document.getElementById("xVal");
     const yEl = document.getElementById("yVal");
@@ -159,6 +153,8 @@
     const cntOut = document.getElementById("cntOut");
     const yFilter = document.getElementById("yFilter");
     const tbody = document.getElementById("tbody");
+    const c2d = document.getElementById("canvas2d");
+    const c3d = document.getElementById("canvas3d");
 
     function loadRows() {
       try {
@@ -166,7 +162,6 @@
         if (saved) rows = JSON.parse(saved);
       } catch (e) { rows = []; }
     }
-
     function saveRows() {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(rows)); } catch (e) {}
     }
@@ -176,19 +171,202 @@
       const vRaw = parseFloat(vEl.value);
       const iRaw = parseFloat(iEl.value);
       if (!(a > 0) || !(iRaw !== 0) || Number.isNaN(vRaw)) return null;
-
       const vVolts = vUnitEl.value === "mV" ? vRaw / 1000 : vRaw;
       const iAmps = iUnitEl.value === "mA" ? iRaw / 1000 : iRaw;
       const rOhm = vVolts / iAmps;
       const k = 2 * Math.PI * a;
       const rho = k * rOhm;
       const z = 0.52 * a;
-
       rOut.textContent = rOhm.toFixed(4) + " Ω";
       kOut.textContent = k.toFixed(2) + " m";
       rhoOut.textContent = rho.toFixed(2) + " Ω·m";
       zOut.textContent = z.toFixed(2) + " m";
       return { a, rOhm, rho, z };
+    }
+
+    function jetColor(t) {
+      t = Math.max(0, Math.min(1, t));
+      const r = Math.round(255 * Math.max(0, Math.min(1, 1.5 - Math.abs(4 * t - 3))));
+      const g = Math.round(255 * Math.max(0, Math.min(1, 1.5 - Math.abs(4 * t - 2))));
+      const b = Math.round(255 * Math.max(0, Math.min(1, 1.5 - Math.abs(4 * t - 1))));
+      return `rgb(${r},${g},${b})`;
+    }
+
+    function fitCanvas(canvas) {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(260, Math.round(rect.width * dpr));
+      const h = Math.max(220, Math.round(rect.height * dpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w; canvas.height = h;
+      }
+      return { ctx: canvas.getContext("2d"), w, h, dpr };
+    }
+
+    function drawColorbar(ctx, x, y, w, h, minV, maxV) {
+      const grad = ctx.createLinearGradient(0, y + h, 0, y);
+      for (let i = 0; i <= 10; i++) grad.addColorStop(i / 10, jetColor(i / 10));
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = "#475569";
+      ctx.strokeRect(x, y, w, h);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "11px system-ui, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(maxV.toFixed(0), x + w + 5, y + 10);
+      ctx.fillText(((minV + maxV) / 2).toFixed(0), x + w + 5, y + h / 2 + 4);
+      ctx.fillText(minV.toFixed(0), x + w + 5, y + h);
+      ctx.fillText("Ω·m", x - 2, y - 8);
+    }
+
+    function render2D() {
+      const { ctx, w, h } = fitCanvas(c2d);
+      ctx.clearRect(0, 0, w, h);
+      const data = yFilter.value === "all" ? rows : rows.filter(r => String(r.y) === yFilter.value);
+
+      if (!data.length) {
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "14px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("2D kesit için ölçüm ekleyin veya Örnek 2D/3D Yükle'ye basın.", w / 2, h / 2);
+        return;
+      }
+
+      const pad = { l: 56, r: 78, t: 28, b: 44 };
+      const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+
+      const xs = data.map(d => d.x), zs = data.map(d => d.z), rhos = data.map(d => d.rho);
+      const minX = Math.min(...xs), maxX = Math.max(...xs);
+      const minZ = Math.min(...zs), maxZ = Math.max(...zs);
+      const minR = Math.min(...rhos), maxR = Math.max(...rhos);
+      const spanX = (maxX - minX) || 1, spanZ = (maxZ - minZ) || 1, spanR = (maxR - minR) || 1;
+
+      const mapX = x => pad.l + ((x - minX) / spanX) * pw;
+      const mapZ = z => pad.t + ((z - minZ) / spanZ) * ph;
+
+      if (data.length >= 2) {
+        const cols = 48, rowsG = 32;
+        const cw = pw / cols, ch = ph / rowsG;
+        for (let gy = 0; gy < rowsG; gy++) {
+          const zVal = minZ + ((gy + 0.5) / rowsG) * spanZ;
+          for (let gx = 0; gx < cols; gx++) {
+            const xVal = minX + ((gx + 0.5) / cols) * spanX;
+            let num = 0, den = 0;
+            for (const p of data) {
+              const dx = (p.x - xVal) / spanX;
+              const dz = (p.z - zVal) / spanZ;
+              const d2 = dx * dx + dz * dz + 0.004;
+              const wgt = 1 / Math.pow(d2, 1.4);
+              num += wgt * p.rho;
+              den += wgt;
+            }
+            const est = num / den;
+            ctx.fillStyle = jetColor((est - minR) / spanR);
+            ctx.fillRect(pad.l + gx * cw, pad.t + gy * ch, cw + 0.8, ch + 0.8);
+          }
+        }
+      }
+
+      ctx.strokeStyle = "#475569";
+      ctx.strokeRect(pad.l, pad.t, pw, ph);
+
+      for (const p of data) {
+        const px = mapX(p.x), py = mapZ(p.z);
+        ctx.beginPath();
+        ctx.arc(px, py, 6, 0, Math.PI * 2);
+        ctx.fillStyle = jetColor((p.rho - minR) / spanR);
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#ffffff";
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "11px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      for (let i = 0; i <= 4; i++) {
+        const xv = minX + (i / 4) * spanX;
+        ctx.fillText(xv.toFixed(1), pad.l + (i / 4) * pw, h - 18);
+      }
+      ctx.fillText("Hat Konumu X (m)", pad.l + pw / 2, h - 4);
+
+      ctx.textAlign = "right";
+      for (let i = 0; i <= 4; i++) {
+        const zv = minZ + (i / 4) * spanZ;
+        ctx.fillText(zv.toFixed(2), pad.l - 6, pad.t + (i / 4) * ph + 4);
+      }
+      ctx.save();
+      ctx.translate(14, pad.t + ph / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = "center";
+      ctx.fillText("Derinlik z (m)", 0, 0);
+      ctx.restore();
+
+      drawColorbar(ctx, w - pad.r + 16, pad.t + 10, 14, ph - 20, minR, maxR);
+    }
+
+    function render3D() {
+      const { ctx, w, h } = fitCanvas(c3d);
+      ctx.clearRect(0, 0, w, h);
+
+      if (!rows.length) {
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "14px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("3D dağılım için ölçüm ekleyin veya Örnek 2D/3D Yükle'ye basın.", w / 2, h / 2);
+        return;
+      }
+
+      const xs = rows.map(r => r.x), ys = rows.map(r => r.y), zs = rows.map(r => r.z), rhos = rows.map(r => r.rho);
+      const minX = Math.min(...xs), maxX = Math.max(...xs);
+      const minY = Math.min(...ys), maxY = Math.max(...ys);
+      const minZ = Math.min(...zs), maxZ = Math.max(...zs);
+      const minR = Math.min(...rhos), maxR = Math.max(...rhos);
+
+      const sx = (maxX - minX) || 1, sy = (maxY - minY) || 1, sz = (maxZ - minZ) || 1, sr = (maxR - minR) || 1;
+      const scale = Math.min(w, h) * 0.34 * zoom;
+      const cx = w * 0.46, cy = h * 0.52;
+
+      function project(x, y, z) {
+        const nx = ((x - minX) / sx - 0.5) * 2;
+        const ny = ((y - minY) / sy - 0.5) * 2;
+        const nz = ((z - minZ) / sz - 0.5) * 2;
+        const x1 = nx * Math.cos(yaw) - ny * Math.sin(yaw);
+        const y1 = nx * Math.sin(yaw) + ny * Math.cos(yaw);
+        const z2 = y1 * Math.sin(pitch) + nz * Math.cos(pitch);
+        const y2 = y1 * Math.cos(pitch) - nz * Math.sin(pitch);
+        return { px: cx + x1 * scale, py: cy + z2 * scale * 0.85, depth: y2 };
+      }
+
+      const corners = [
+        [minX,minY,minZ],[maxX,minY,minZ],[maxX,maxY,minZ],[minX,maxY,minZ],
+        [minX,minY,maxZ],[maxX,minY,maxZ],[maxX,maxY,maxZ],[minX,maxY,maxZ]
+      ];
+      const edges = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 1.2;
+      for (const [a, b] of edges) {
+        const pa = project(...corners[a]), pb = project(...corners[b]);
+        ctx.beginPath(); ctx.moveTo(pa.px, pa.py); ctx.lineTo(pb.px, pb.py); ctx.stroke();
+      }
+
+      const pts = rows.map(r => ({ ...r, ...project(r.x, r.y, r.z) })).sort((a, b) => a.depth - b.depth);
+      for (const p of pts) {
+        const rad = Math.max(4, Math.min(11, 6.5 + p.depth * 1.4));
+        ctx.beginPath();
+        ctx.arc(p.px, p.py, rad, 0, Math.PI * 2);
+        ctx.fillStyle = jetColor((p.rho - minR) / sr);
+        ctx.fill();
+        ctx.lineWidth = 1.3;
+        ctx.strokeStyle = "rgba(255,255,255,0.75)";
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "12px system-ui, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`X: ${minX}..${maxX}m  Y: ${minY}..${maxY}m  z: ${minZ.toFixed(2)}..${maxZ.toFixed(2)}m`, 12, 22);
+      drawColorbar(ctx, w - 62, 44, 14, h - 88, minR, maxR);
     }
 
     function updateYFilter() {
@@ -203,13 +381,8 @@
       cntOut.textContent = rows.length;
       tbody.innerHTML = rows.map((r, i) => `
         <tr>
-          <td>${i + 1}</td>
-          <td>${r.x}</td>
-          <td>${r.y}</td>
-          <td>${r.a}</td>
-          <td>${r.z.toFixed(2)}</td>
-          <td>${r.rOhm.toFixed(3)}</td>
-          <td><b>${r.rho.toFixed(1)}</b></td>
+          <td>${i + 1}</td><td>${r.x}</td><td>${r.y}</td><td>${r.a}</td>
+          <td>${r.z.toFixed(2)}</td><td>${r.rOhm.toFixed(3)}</td><td><b>${r.rho.toFixed(1)}</b></td>
           <td><button class="danger" style="padding:3px 7px;font-size:0.75rem;" onclick="deleteRow(${i})">X</button></td>
         </tr>
       `).join("");
@@ -221,161 +394,95 @@
       refreshAll();
     }
 
-    function renderPlots() {
-      const layoutBase = {
-        paper_bgcolor: "#0f172a",
-        plot_bgcolor: "#0f172a",
-        font: { color: "#f8fafc", size: 11 },
-        margin: { l: 48, r: 20, t: 24, b: 42 }
-      };
-
-      if (!rows.length || typeof Plotly === "undefined") {
-        if (typeof Plotly !== "undefined") {
-          Plotly.purge("plot2d");
-          Plotly.purge("plot3d");
-        }
-        return;
-      }
-
-      // 2D GRAFİK
-      const filtered = yFilter.value === "all"
-        ? rows
-        : rows.filter(r => String(r.y) === yFilter.value);
-
-      const x2 = filtered.map(r => r.x);
-      const z2 = filtered.map(r => r.z);
-      const c2 = filtered.map(r => r.rho);
-
-      const traces2d = [];
-      if (new Set(x2).size >= 2 && new Set(z2).size >= 2) {
-        traces2d.push({
-          type: "contour",
-          x: x2,
-          y: z2,
-          z: c2,
-          colorscale: "Jet",
-          contours: { coloring: "heatmap", showlabels: false },
-          colorbar: { title: "Ω·m", thickness: 12 },
-          hovertemplate: "X: %{x}m<br>z: %{y:.2f}m<br>ρa: %{z:.1f} Ω·m<extra></extra>"
-        });
-      }
-      traces2d.push({
-        type: "scatter",
-        mode: "markers",
-        x: x2,
-        y: z2,
-        marker: {
-          size: 9,
-          color: c2,
-          colorscale: "Jet",
-          line: { color: "#ffffff", width: 1 },
-          showscale: !(new Set(x2).size >= 2 && new Set(z2).size >= 2),
-          colorbar: { title: "Ω·m", thickness: 12 }
-        },
-        hovertemplate: "X: %{x}m<br>z: %{y:.2f}m<br>ρa: %{marker.color:.1f} Ω·m<extra></extra>"
-      });
-
-      Plotly.newPlot("plot2d", traces2d, {
-        ...layoutBase,
-        xaxis: { title: "Hat Konumu X (m)", gridcolor: "#334155" },
-        yaxis: { title: "Derinlik z (m)", autorange: "reversed", gridcolor: "#334155" }
-      }, { responsive: true, displayModeBar: false });
-
-      // 3D GRAFİK
-      const x3 = rows.map(r => r.x);
-      const y3 = rows.map(r => r.y);
-      const z3 = rows.map(r => r.z);
-      const c3 = rows.map(r => r.rho);
-
-      Plotly.newPlot("plot3d", [{
-        type: "scatter3d",
-        mode: "markers",
-        x: x3,
-        y: y3,
-        z: z3,
-        marker: {
-          size: 8,
-          color: c3,
-          colorscale: "Jet",
-          opacity: 0.92,
-          colorbar: { title: "Ω·m", thickness: 12 }
-        },
-        hovertemplate: "X: %{x}m<br>Y: %{y}m<br>z: %{z:.2f}m<br>ρa: %{marker.color:.1f} Ω·m<extra></extra>"
-      }], {
-        ...layoutBase,
-        margin: { l: 0, r: 0, t: 10, b: 0 },
-        scene: {
-          bgcolor: "#0f172a",
-          xaxis: { title: "X (m)", gridcolor: "#334155", backgroundcolor: "#0f172a" },
-          yaxis: { title: "Y (m)", gridcolor: "#334155", backgroundcolor: "#0f172a" },
-          zaxis: { title: "Derinlik z (m)", autorange: "reversed", gridcolor: "#334155", backgroundcolor: "#0f172a" }
-        }
-      }, { responsive: true, displayModeBar: false });
-    }
-
     function refreshAll() {
       updateYFilter();
       renderTable();
-      renderPlots();
+      render2D();
+      render3D();
     }
+
+    let dragging = false, lx = 0, ly = 0;
+    c3d.addEventListener("pointerdown", e => { dragging = true; lx = e.clientX; ly = e.clientY; c3d.setPointerCapture(e.pointerId); });
+    c3d.addEventListener("pointermove", e => {
+      if (!dragging) return;
+      yaw += (e.clientX - lx) * 0.012;
+      pitch = Math.max(-1.2, Math.min(1.2, pitch + (e.clientY - ly) * 0.012));
+      lx = e.clientX; ly = e.clientY;
+      render3D();
+    });
+    c3d.addEventListener("pointerup", () => { dragging = false; });
+    c3d.addEventListener("wheel", e => { e.preventDefault(); zoom = Math.max(0.5, Math.min(2.4, zoom * (e.deltaY > 0 ? 0.92 : 1.08))); render3D(); }, { passive: false });
+    document.getElementById("reset3dBtn").addEventListener("click", () => { yaw = 0.65; pitch = 0.42; zoom = 1.0; render3D(); });
 
     document.getElementById("addBtn").addEventListener("click", () => {
       const calc = previewCalc();
       if (!calc) return;
-      const x = parseFloat(xEl.value) || 0;
-      const y = parseFloat(yEl.value) || 0;
-      rows.push({ x, y, ...calc });
+      rows.push({ x: parseFloat(xEl.value) || 0, y: parseFloat(yEl.value) || 0, ...calc });
       saveRows();
       refreshAll();
     });
 
     document.getElementById("sampleBtn").addEventListener("click", () => {
       rows = [];
-      const ys = [0, 4, 8];
-      const xs = [0, 2, 4, 6, 8, 10];
-      const as = [1, 2, 3, 4];
-      ys.forEach(y => {
-        xs.forEach(x => {
-          as.forEach(a => {
-            const z = 0.52 * a;
-            // Ortada yüksek özdirençli bir anomali (ör. boşluk/kaya) simülasyonu
-            const dist = Math.hypot(x - 5, y - 4, (z - 1.5) * 2);
-            const rho = 25 + 140 * Math.exp(-(dist * dist) / 8);
-            const k = 2 * Math.PI * a;
-            const rOhm = rho / k;
-            rows.push({ x, y, a, z, rOhm, rho });
-          });
-        });
-      });
+      [0, 4, 8].forEach(y => [0, 2, 4, 6, 8, 10].forEach(x => [1, 2, 3, 4].forEach(a => {
+        const z = 0.52 * a;
+        const dist = Math.hypot(x - 5, y - 4, (z - 1.5) * 2);
+        const rho = 25 + 140 * Math.exp(-(dist * dist) / 8);
+        const rOhm = rho / (2 * Math.PI * a);
+        rows.push({ x, y, a, z, rOhm, rho });
+      })));
       saveRows();
       refreshAll();
     });
 
     document.getElementById("csvBtn").addEventListener("click", () => {
       if (!rows.length) return;
-      const header = "No,X_m,Y_m,a_m,z_m,R_ohm,rho_a_ohm_m\n";
-      const body = rows.map((r, i) =>
-        `${i + 1},${r.x},${r.y},${r.a},${r.z.toFixed(3)},${r.rOhm.toFixed(5)},${r.rho.toFixed(3)}`
-      ).join("\n");
-      const blob = new Blob([header + body], { type: "text/csv;charset=utf-8;" });
+      const csv = "No,X_m,Y_m,a_m,z_m,R_ohm,rho_a_ohm_m\n" +
+        rows.map((r, i) => `${i + 1},${r.x},${r.y},${r.a},${r.z.toFixed(3)},${r.rOhm.toFixed(5)},${r.rho.toFixed(3)}`).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "wenner_ert_olcumler.csv";
-      a.click();
+      const a = document.createElement("a"); a.href = url; a.download = "wenner_ert_olcumler.csv"; a.click();
       URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("jsonExportBtn").addEventListener("click", () => {
+      if (!rows.length) return;
+      const blob = new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = "wenner_ert_yedek.json"; a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    const jsonFile = document.getElementById("jsonFile");
+    document.getElementById("jsonImportBtn").addEventListener("click", () => jsonFile.click());
+    jsonFile.addEventListener("change", e => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || "[]"));
+          if (Array.isArray(parsed)) { rows = parsed; saveRows(); refreshAll(); }
+        } catch (err) {}
+      };
+      reader.readAsText(f);
+      e.target.value = "";
     });
 
     document.getElementById("clearBtn").addEventListener("click", () => {
       if (!confirm("Tüm kayıtlı ölçümler silinsin mi?")) return;
-      rows = [];
-      saveRows();
-      refreshAll();
+      rows = []; saveRows(); refreshAll();
     });
 
-    yFilter.addEventListener("change", renderPlots);
-    [aEl, vEl, iEl, vUnitEl, iUnitEl].forEach(el => el.addEventListener("input", previewCalc));
-    [vUnitEl, iUnitEl].forEach(el => el.addEventListener("change", previewCalc));
+    yFilter.addEventListener("change", render2D);
+    [aEl, vEl, iEl, vUnitEl, iUnitEl].forEach(el => { el.addEventListener("input", previewCalc); el.addEventListener("change", previewCalc); });
+    window.addEventListener("resize", () => { render2D(); render3D(); });
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
 
     loadRows();
     previewCalc();
@@ -383,3 +490,5 @@
   </script>
 </body>
 </html>
+
+
