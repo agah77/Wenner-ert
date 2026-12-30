@@ -1,4 +1,4 @@
-!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
@@ -86,10 +86,11 @@
       border: 1px solid var(--border);
       border-radius: 12px;
     }
-    .legend { font-size: 13px; color: var(--muted); margin-top: 8px; }
+    .legend { font-size: 13px; color: var(--muted); margin-top: 8px; line-height: 1.5; }
     .top-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
     .top-bar h2 { margin: 0; font-size: 16px; }
     .top-bar select, .top-bar button { width: auto; padding: 8px 12px; }
+    .depth-badge { font-size: 12px; color: #cbd5e1; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; }
   </style>
 </head>
 <body>
@@ -142,18 +143,23 @@
       <span id="ertAlertText">Henüz yeterli ölçüm yok.</span>
       <div id="ertAlertDetail"></div>
       <div class="interp-box" id="ertInterpBox">
-        <div class="interp-title">Grafik Okuması (İhtimal / Ön Değerlendirme)</div>
-        <div id="ertInterpText">Ölçüm eklendiğinde veya örnek veri yüklendiğinde boşluk, metal, killi toprak, temel ve kaya ihtimalleri burada özetlenir.</div>
+        <div class="interp-title">Renk Anlamı ve Grafik Okuması</div>
+        <div id="ertInterpText">Mavi = Nemli/killi toprak veya metalik etki · Yeşil-Turkuaz = Geçiş · Sarı-Turuncu = Artış · Kırmızı = Kaya, temel, kuru dolgu veya boşluk şüphesi (kesin teşhis değil).</div>
       </div>
     </div>
 
     <div class="card">
       <div class="top-bar">
         <h2>2D Kesit (Pseudosection: X - Derinlik z)</h2>
-        <select id="yFilter"><option value="ALL">Tüm Y Hatları</option></select>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <span class="depth-badge" id="depth2dInfo">Derinlik z: -</span>
+          <select id="yFilter"><option value="ALL">Tüm Y Hatları</option></select>
+        </div>
       </div>
       <canvas id="canvas2d" width="900" height="360"></canvas>
-      <div class="legend">Mavi = Düşük özdirenç (nemli/killi zemin veya metalik etki), Yeşil/Sarı = Geçiş, Kırmızı = Yüksek özdirenç (kaya, temel, kuru dolgu veya boşluk ihtimali). Beyaz halkalar ölçüm noktalarıdır.</div>
+      <div class="legend" id="legend2d">
+        <strong>Renk Anlamı:</strong> Mavi = Düşük direnç (nemli/killi toprak, yeraltı suyu, metalik etki) · Yeşil/Turkuaz = Orta/geçiş · Sarı/Turuncu = Direnç artışı · Kırmızı = Yüksek direnç (kaya, temel, kuru dolgu veya boşluk şüphesi; kesin ayrım için doğrulama gerekir). Beyaz halkalar ölçüm noktalarıdır.
+      </div>
     </div>
 
     <div class="card">
@@ -213,66 +219,43 @@
 
     function buildGraphInterpretation(rows, yFilterVal) {
       const valid = (rows || []).filter(r => Number.isFinite(r.rho) && r.rho > 0);
+      const colorKey = "Mavi: nemli/killi toprak veya metalik etki · Yeşil-Turkuaz: geçiş · Sarı-Turuncu: direnç artışı · Kırmızı: kaya, temel, kuru dolgu veya boşluk şüphesi.";
       if (valid.length < 3) {
-        return "Yeterli veri yok. En az 3 farklı noktada/aralıkta ölçüm girin.";
+        return `${colorKey} En az 3 geçerli ölçüm girin.`;
       }
 
       const rhos = valid.map(r => r.rho);
       const minRho = Math.min(...rhos);
       const maxRho = Math.max(...rhos);
       const medRho = computeMedian(rhos);
+      const zs = valid.map(r => r.z);
+      const minZ = Math.min(...zs);
+      const maxZ = Math.max(...zs);
       const peakHigh = [...valid].sort((a, b) => b.rho - a.rho)[0];
       const peakLow = [...valid].sort((a, b) => a.rho - b.rho)[0];
 
       const highRatio = peakHigh.rho / (medRho || 1);
       const lowRatio = peakLow.rho / (medRho || 1);
 
-      const highAtPeakX = valid.filter(r => Math.abs(r.x - peakHigh.x) <= Math.max(1.5, peakHigh.a * 0.6) && r.rho >= medRho * 1.5);
-      const verticalSpread = highAtPeakX.length >= 2;
-
       const yNote = yFilterVal === "ALL"
-        ? "Tüm Y hatları birleşik görünüyor; dikey sütun etkisi Y ortalamasından/izdüşümünden kaynaklanabilir. Tek bir Y hattı seçerek doğrulayın."
-        : `${yFilterVal} hattı tek başına inceleniyor.`;
-
-      const scores = {
-        "Kaya": 1,
-        "Temel": 1,
-        "Boşluk": 1,
-        "Killi toprak": 1,
-        "Metal": 1
-      };
-
-      if (highRatio >= 2.2) {
-        scores["Kaya"] += 3;
-        scores["Temel"] += verticalSpread ? 2 : 3;
-        scores["Boşluk"] += highRatio >= 3.0 ? 3 : 2;
-      } else if (highRatio >= 1.4) {
-        scores["Kaya"] += 2;
-        scores["Temel"] += 2;
-        scores["Boşluk"] += 1;
-      }
-
-      if (lowRatio <= 0.45) {
-        scores["Killi toprak"] += 3;
-        scores["Metal"] += lowRatio <= 0.25 ? 3 : 2;
-      } else if (lowRatio <= 0.7) {
-        scores["Killi toprak"] += 2;
-        scores["Metal"] += 1;
-      }
+        ? "Tüm Y hatları birleşik (dikey sütun/izdüşüm etkisi olabilir; tek Y hattı seçerek doğrulayın)."
+        : `Y = ${yFilterVal} m hattı tek başına inceleniyor.`;
 
       if (maxRho / minRho < 1.25) {
-        return `Homojen zemin: Tek bir sınıfa güçlü kayma yok (Kaya/Killi toprak dengeli). ${yNote}`;
+        return `${colorKey} Derinlik: ${minZ.toFixed(2)}–${maxZ.toFixed(2)} m. Değerler homojen; belirgin anomali yok. ${yNote}`;
       }
 
-      const ranked = Object.entries(scores)
-        .sort((a, b) => b[1] - a[1])
-        .map(([k, s]) => `${k} (${s}/7)`);
+      if (highRatio >= 1.8 && highRatio >= (1 / (lowRatio || 1))) {
+        const zBand = peakHigh.z < 1.2 ? "sığ" : peakHigh.z < 3.0 ? "orta derinlik" : "derin";
+        return `${colorKey} Derinlik: ${minZ.toFixed(2)}–${maxZ.toFixed(2)} m. En yüksek odak ${peakHigh.rho.toFixed(1)} Ω·m (${highRatio.toFixed(1)}× medyan) ile X=${peakHigh.x}m, Y=${peakHigh.y}m, z=${peakHigh.z.toFixed(2)}m (${zBand}). ${yNote}`;
+      }
 
-      const focusLine = highRatio >= 2.2
-        ? `Yüksek direnç odağı X=${peakHigh.x}m, Y=${peakHigh.y}m, z≈${peakHigh.z.toFixed(2)}m civarında (${peakHigh.rho.toFixed(1)} Ω·m). ${verticalSpread ? "Dikey uzanım belirgin; kaya veya temel/dolgu olasılığı artar." : "Sınırlı odak; temel veya boşluk ihtimali kontrol edilmeli."}`
-        : `Düşük direnç odağı X=${peakLow.x}m, Y=${peakLow.y}m, z≈${peakLow.z.toFixed(2)}m civarında (${peakLow.rho.toFixed(1)} Ω·m). Nemli/killi zemin veya iletken/metalik etki olasılığı öne çıkıyor.`;
+      if (lowRatio <= 0.6) {
+        const zBand = peakLow.z < 1.2 ? "sığ" : peakLow.z < 3.0 ? "orta derinlik" : "derin";
+        return `${colorKey} Derinlik: ${minZ.toFixed(2)}–${maxZ.toFixed(2)} m. En düşük odak ${peakLow.rho.toFixed(1)} Ω·m (medyanın ${(lowRatio * 100).toFixed(0)}%'i) ile X=${peakLow.x}m, Y=${peakLow.y}m, z=${peakLow.z.toFixed(2)}m (${zBand}). ${yNote}`;
+      }
 
-      return `${focusLine} Öncelik sırası: ${ranked.join(" > ")}. ${yNote} (Uyarı: ERT tek başına kesin isim koymaz; saha/çapraz kontrol şarttır.)`;
+      return `${colorKey} Derinlik: ${minZ.toFixed(2)}–${maxZ.toFixed(2)} m. Geçiş bandı baskın; saha ve çapraz hat kontrolü gerekir. ${yNote}`;
     }
 
     function evaluateColorScaleAlert(rows) {
@@ -282,7 +265,10 @@
       const detail = document.getElementById("ertAlertDetail");
       const interp = document.getElementById("ertInterpText");
       const yFilterVal = document.getElementById("yFilter")?.value || "ALL";
-      const valid = (rows || []).filter(r => Number.isFinite(r.rho) && r.rho > 0);
+      const scopedRows = yFilterVal === "ALL"
+        ? (rows || [])
+        : (rows || []).filter(r => String(r.y) === yFilterVal);
+      const valid = scopedRows.filter(r => Number.isFinite(r.rho) && r.rho > 0);
 
       interp.textContent = buildGraphInterpretation(valid, yFilterVal);
 
@@ -301,8 +287,8 @@
 
       if (maxRho / minRho < 1.25) {
         box.style.borderColor = "#0ea5e9";
-        title.textContent = "Düz Skala (Yeşil-Turkuaz / Homojen): ";
-        text.textContent = "Özdirençler birbirine çok yakın; belirgin bir anomali ayrımı yok.";
+        title.textContent = "Düz Skala (Homojen): ";
+        text.textContent = "Özdirençler birbirine yakın; keskin anomali yok.";
         detail.textContent = `Medyan: ${medRho.toFixed(1)} Ω·m | Aralık: ${minRho.toFixed(1)}–${maxRho.toFixed(1)} Ω·m`;
         return;
       }
@@ -319,24 +305,24 @@
         const reg = hasSupport(peakHigh, high);
         box.style.borderColor = "#ef4444";
         title.textContent = reg
-          ? "Kırmızı / Sarı Skala (Yüksek Direnç — Bölgesel Anomali): "
-          : "Kırmızı / Sarı Skala (Yüksek Direnç — Tekil Odak): ";
+          ? "Kırmızı / Sarı Skala (Yüksek Direnç — Bölgesel): "
+          : "Kırmızı / Sarı Skala (Yüksek Direnç — Tekil): ";
         text.textContent = reg
-          ? "Çevreye göre yüksek direnç (kaya, temel, kuru dolgu veya boşluk ihtimali; kesin ayrım için doğrulama gerekir)."
+          ? "Kaya, temel, kuru dolgu veya boşluk şüphesi (kesin teşhis değil; doğrulama gerekir)."
           : "Tek noktada sıçrama (temas direnci, kablo veya gürültü ihtimali).";
       } else if (low.length > high.length && peakLow.rho <= medRho * 0.5) {
         const reg = hasSupport(peakLow, low);
         box.style.borderColor = "#3b82f6";
         title.textContent = reg
-          ? "Mavi Skala (Düşük Direnç — Bölgesel İletkenlik): "
-          : "Mavi Skala (Düşük Direnç — Lokal Odak): ";
+          ? "Mavi Skala (Düşük Direnç — Bölgesel): "
+          : "Mavi Skala (Düşük Direnç — Tekil): ";
         text.textContent = reg
-          ? "Çevreye göre düşük direnç (killi toprak, nem veya metalik/iletken etki ihtimali)."
+          ? "Nemli/killi toprak, yeraltı suyu veya metalik/iletken etki şüphesi."
           : "Tek noktada düşüş (lokal ıslaklık veya ölçüm hatası ihtimali).";
       } else {
         box.style.borderColor = "#22c55e";
         title.textContent = "Yeşil / Geçiş Skala (Orta Direnç): ";
-        text.textContent = "Zemin dengeli geçiş bandında; keskin tek yönlü anomali baskın değil.";
+        text.textContent = "Zemin dengeli geçiş bandında.";
       }
 
       detail.textContent =
@@ -390,14 +376,20 @@
 
       const yVal = document.getElementById("yFilter").value;
       const rows = yVal === "ALL" ? measurements : measurements.filter(m => String(m.y) === yVal);
-      if (!rows.length) return;
+      const badge = document.getElementById("depth2dInfo");
+      if (!rows.length) {
+        badge.textContent = "Derinlik z: -";
+        return;
+      }
 
-      const padL = 62, padR = 76, padT = 20, padB = 34;
+      const padL = 68, padR = 76, padT = 22, padB = 36;
       const plotW = W - padL - padR, plotH = H - padT - padB;
 
       const xs = rows.map(r => r.x), zs = rows.map(r => r.z), rhos = rows.map(r => r.rho);
       let minX = Math.min(...xs), maxX = Math.max(...xs);
       let minZ = Math.min(...zs), maxZ = Math.max(...zs);
+      badge.textContent = `Derinlik z: ${minZ.toFixed(2)} – ${maxZ.toFixed(2)} m`;
+
       if (minX === maxX) { minX -= 0.5; maxX += 0.5; }
       if (minZ === maxZ) { minZ -= 0.5; maxZ += 0.5; }
       const minR = Math.min(...rhos), maxR = Math.max(...rhos);
@@ -434,6 +426,7 @@
       ctx.fillStyle = "#cbd5e1";
       ctx.font = "11px sans-serif";
       ctx.fillText(`z:${minZ.toFixed(2)}m`, 6, padT + 10);
+      ctx.fillText(`z:${((minZ + maxZ) / 2).toFixed(2)}m`, 6, padT + plotH / 2 + 4);
       ctx.fillText(`z:${maxZ.toFixed(2)}m`, 6, padT + plotH);
       ctx.fillText(`X:${minX.toFixed(1)}`, padL, H - 10);
       ctx.fillText(`X:${maxX.toFixed(1)} m`, padL + plotW - 44, H - 10);
@@ -590,3 +583,4 @@
   </script>
 </body>
 </html>
+
