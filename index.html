@@ -1,1 +1,133 @@
 
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wenner ERT Analiz</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
+    .wrap { max-width: 780px; margin: 0 auto; display: grid; gap: 14px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    h1 { margin: 0 0 6px; font-size: 1.25rem; }
+    p.sub { margin: 0; color: var(--muted); font-size: 0.9rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 12px; }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+    input, textarea {
+      width: 100%; background: #0f172a; color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-size: 0.95rem;
+    }
+    .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    button {
+      background: var(--accent); color: #0f172a; border: 0; border-radius: 8px;
+      padding: 10px 14px; font-weight: 700; cursor: pointer;
+    }
+    button.sec { background: #334155; color: var(--text); }
+    .kpi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+    .box { background: #0f172a; border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+    .box span { display: block; font-size: 0.78rem; color: var(--muted); }
+    .box strong { font-size: 1.15rem; }
+    canvas { width: 100%; height: 240px; background: #0f172a; border: 1px solid var(--border); border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Wenner ERT Görünür Özdirenç</h1>
+      <p class="sub">Formül: ρa = 2π · a · (V / I) &nbsp;|&nbsp; V (mV) ve I (mA) oranını Ω olarak alır.</p>
+      <div class="grid">
+        <label>Elektrot Aralığı a (m)
+          <input id="aVal" type="number" step="any" value="2" />
+        </label>
+        <label>Potansiyel V (mV)
+          <input id="vVal" type="number" step="any" value="120" />
+        </label>
+        <label>Akım I (mA)
+          <input id="iVal" type="number" step="any" value="50" />
+        </label>
+      </div>
+      <div class="btns">
+        <button id="calcBtn">Hesapla ve Ekle</button>
+        <button class="sec" id="clearBtn">Listeyi Temizle</button>
+      </div>
+      <div class="kpi">
+        <div class="box"><span>K Faktörü (2πa)</span><strong id="kOut">-</strong></div>
+        <div class="box"><span>Görünür ρa (Ω·m)</span><strong id="rhoOut">-</strong></div>
+        <div class="box"><span>Tahmini Derinlik (~0.52a)</span><strong id="zOut">-</strong></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <canvas id="chart" width="740" height="240"></canvas>
+      <label style="margin-top:10px;">Ölçüm Kayıtları (a, rho_a, z)
+        <textarea id="logArea" rows="5" readonly></textarea>
+      </label>
+    </div>
+  </div>
+
+  <script>
+    const rows = [];
+    const aEl = document.getElementById("aVal");
+    const vEl = document.getElementById("vVal");
+    const iEl = document.getElementById("iVal");
+    const kOut = document.getElementById("kOut");
+    const rhoOut = document.getElementById("rhoOut");
+    const zOut = document.getElementById("zOut");
+    const logArea = document.getElementById("logArea");
+    const canvas = document.getElementById("chart");
+    const ctx = canvas.getContext("2d");
+
+    function drawChart() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = "#334155";
+      ctx.strokeRect(48, 16, canvas.width - 68, canvas.height - 46);
+      if (!rows.length) return;
+      const maxR = Math.max(...rows.map(r => r.rho), 1);
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      rows.forEach((r, idx) => {
+        const x = 48 + (rows.length === 1 ? 0 : (idx / (rows.length - 1)) * (canvas.width - 68));
+        const y = 16 + (1 - r.rho / maxR) * (canvas.height - 46);
+        if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    function calculate(addRow) {
+      const a = parseFloat(aEl.value);
+      const v = parseFloat(vEl.value);
+      const i = parseFloat(iEl.value);
+      if (!(a > 0) || !(i !== 0) || Number.isNaN(v)) return;
+      const k = 2 * Math.PI * a;
+      const rho = k * (v / i);
+      const z = 0.52 * a;
+      kOut.textContent = k.toFixed(2) + " m";
+      rhoOut.textContent = rho.toFixed(2) + " Ω·m";
+      zOut.textContent = z.toFixed(2) + " m";
+      if (addRow) {
+        rows.push({ a, rho, z });
+        logArea.value = rows.map((r, n) => `#${n + 1}  a=${r.a}m  z≈${r.z.toFixed(2)}m  ρa=${r.rho.toFixed(2)} Ω·m`).join("\n");
+        drawChart();
+      }
+    }
+
+    document.getElementById("calcBtn").addEventListener("click", () => calculate(true));
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      rows.length = 0;
+      logArea.value = "";
+      drawChart();
+    });
+    calculate(false);
+  </script>
+</body>
+</html>
