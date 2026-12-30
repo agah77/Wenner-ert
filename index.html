@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -20,9 +19,10 @@
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
     h1 { margin: 0 0 6px; font-size: 1.25rem; }
     p.sub { margin: 0; color: var(--muted); font-size: 0.9rem; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 12px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 12px; }
     label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); }
-    input, textarea {
+    .input-row { display: grid; grid-template-columns: 1fr 78px; gap: 6px; }
+    input, select, textarea {
       width: 100%; background: #0f172a; color: var(--text);
       border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-size: 0.95rem;
     }
@@ -32,10 +32,10 @@
       padding: 10px 14px; font-weight: 700; cursor: pointer;
     }
     button.sec { background: #334155; color: var(--text); }
-    .kpi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+    .kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-top: 12px; }
     .box { background: #0f172a; border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
     .box span { display: block; font-size: 0.78rem; color: var(--muted); }
-    .box strong { font-size: 1.15rem; }
+    .box strong { font-size: 1.1rem; }
     canvas { width: 100%; height: 240px; background: #0f172a; border: 1px solid var(--border); border-radius: 8px; }
   </style>
 </head>
@@ -43,16 +43,28 @@
   <div class="wrap">
     <div class="card">
       <h1>Wenner ERT Görünür Özdirenç</h1>
-      <p class="sub">Formül: ρa = 2π · a · (V / I) &nbsp;|&nbsp; V (mV) ve I (mA) oranını Ω olarak alır.</p>
+      <p class="sub">Formül: ρa = 2π · a · (V / I) &nbsp;|&nbsp; Girişler otomatik olarak V ve A birimine çevrilir.</p>
       <div class="grid">
         <label>Elektrot Aralığı a (m)
           <input id="aVal" type="number" step="any" value="2" />
         </label>
-        <label>Potansiyel V (mV)
-          <input id="vVal" type="number" step="any" value="120" />
+        <label>Potansiyel (V / mV)
+          <div class="input-row">
+            <input id="vVal" type="number" step="any" value="120" />
+            <select id="vUnit">
+              <option value="mV" selected>mV</option>
+              <option value="V">V</option>
+            </select>
+          </div>
         </label>
-        <label>Akım I (mA)
-          <input id="iVal" type="number" step="any" value="50" />
+        <label>Akım (I / mA)
+          <div class="input-row">
+            <input id="iVal" type="number" step="any" value="50" />
+            <select id="iUnit">
+              <option value="mA" selected>mA</option>
+              <option value="A">A</option>
+            </select>
+          </div>
         </label>
       </div>
       <div class="btns">
@@ -60,6 +72,7 @@
         <button class="sec" id="clearBtn">Listeyi Temizle</button>
       </div>
       <div class="kpi">
+        <div class="box"><span>Direnç R (V / I)</span><strong id="rOut">-</strong></div>
         <div class="box"><span>K Faktörü (2πa)</span><strong id="kOut">-</strong></div>
         <div class="box"><span>Görünür ρa (Ω·m)</span><strong id="rhoOut">-</strong></div>
         <div class="box"><span>Tahmini Derinlik (~0.52a)</span><strong id="zOut">-</strong></div>
@@ -68,7 +81,7 @@
 
     <div class="card">
       <canvas id="chart" width="740" height="240"></canvas>
-      <label style="margin-top:10px;">Ölçüm Kayıtları (a, rho_a, z)
+      <label style="margin-top:10px;">Ölçüm Kayıtları (a, R, ρa, z)
         <textarea id="logArea" rows="5" readonly></textarea>
       </label>
     </div>
@@ -78,7 +91,10 @@
     const rows = [];
     const aEl = document.getElementById("aVal");
     const vEl = document.getElementById("vVal");
+    const vUnitEl = document.getElementById("vUnit");
     const iEl = document.getElementById("iVal");
+    const iUnitEl = document.getElementById("iUnit");
+    const rOut = document.getElementById("rOut");
     const kOut = document.getElementById("kOut");
     const rhoOut = document.getElementById("rhoOut");
     const zOut = document.getElementById("zOut");
@@ -105,18 +121,27 @@
 
     function calculate(addRow) {
       const a = parseFloat(aEl.value);
-      const v = parseFloat(vEl.value);
-      const i = parseFloat(iEl.value);
-      if (!(a > 0) || !(i !== 0) || Number.isNaN(v)) return;
+      const vRaw = parseFloat(vEl.value);
+      const iRaw = parseFloat(iEl.value);
+      if (!(a > 0) || !(iRaw !== 0) || Number.isNaN(vRaw)) return;
+
+      const vVolts = vUnitEl.value === "mV" ? vRaw / 1000 : vRaw;
+      const iAmps = iUnitEl.value === "mA" ? iRaw / 1000 : iRaw;
+      const rOhm = vVolts / iAmps;
       const k = 2 * Math.PI * a;
-      const rho = k * (v / i);
+      const rho = k * rOhm;
       const z = 0.52 * a;
+
+      rOut.textContent = rOhm.toFixed(4) + " Ω";
       kOut.textContent = k.toFixed(2) + " m";
       rhoOut.textContent = rho.toFixed(2) + " Ω·m";
       zOut.textContent = z.toFixed(2) + " m";
+
       if (addRow) {
-        rows.push({ a, rho, z });
-        logArea.value = rows.map((r, n) => `#${n + 1}  a=${r.a}m  z≈${r.z.toFixed(2)}m  ρa=${r.rho.toFixed(2)} Ω·m`).join("\n");
+        rows.push({ a, rOhm, rho, z });
+        logArea.value = rows
+          .map((r, n) => `#${n + 1}  a=${r.a}m  R=${r.rOhm.toFixed(4)}Ω  z≈${r.z.toFixed(2)}m  ρa=${r.rho.toFixed(2)} Ω·m`)
+          .join("\n");
         drawChart();
       }
     }
@@ -127,6 +152,8 @@
       logArea.value = "";
       drawChart();
     });
+    vUnitEl.addEventListener("change", () => calculate(false));
+    iUnitEl.addEventListener("change", () => calculate(false));
     calculate(false);
   </script>
 </body>
