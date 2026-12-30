@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Wenner ERT Analiz</title>
+  <title>Wenner ERT 2D / 3D Analiz</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
   <style>
     :root {
       --bg: #0f172a;
@@ -11,40 +12,61 @@
       --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
       --border: #334155;
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
-    .wrap { max-width: 780px; margin: 0 auto; display: grid; gap: 14px; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
-    h1 { margin: 0 0 6px; font-size: 1.25rem; }
-    p.sub { margin: 0; color: var(--muted); font-size: 0.9rem; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 12px; }
-    label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); }
-    .input-row { display: grid; grid-template-columns: 1fr 78px; gap: 6px; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 14px; }
+    .wrap { max-width: 900px; margin: 0 auto; display: grid; gap: 14px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    h1 { margin: 0 0 4px; font-size: 1.25rem; }
+    h2 { margin: 0 0 8px; font-size: 1.05rem; color: var(--accent); }
+    p.sub { margin: 0; color: var(--muted); font-size: 0.85rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; margin-top: 12px; }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 0.82rem; color: var(--muted); }
+    .input-row { display: grid; grid-template-columns: 1fr 72px; gap: 6px; }
     input, select, textarea {
       width: 100%; background: #0f172a; color: var(--text);
-      border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-size: 0.95rem;
+      border: 1px solid var(--border); border-radius: 8px; padding: 9px; font-size: 0.95rem;
     }
     .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     button {
       background: var(--accent); color: #0f172a; border: 0; border-radius: 8px;
-      padding: 10px 14px; font-weight: 700; cursor: pointer;
+      padding: 10px 13px; font-weight: 700; cursor: pointer; font-size: 0.9rem;
     }
     button.sec { background: #334155; color: var(--text); }
-    .kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-top: 12px; }
-    .box { background: #0f172a; border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
-    .box span { display: block; font-size: 0.78rem; color: var(--muted); }
-    .box strong { font-size: 1.1rem; }
-    canvas { width: 100%; height: 240px; background: #0f172a; border: 1px solid var(--border); border-radius: 8px; }
+    button.ok { background: var(--ok); color: #052e16; }
+    button.danger { background: var(--danger); color: #fff; }
+    .kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: 12px; }
+    .box { background: #0f172a; border: 1px solid var(--border); border-radius: 8px; padding: 9px; }
+    .box span { display: block; font-size: 0.75rem; color: var(--muted); }
+    .box strong { font-size: 1.05rem; }
+    .plot-box { width: 100%; height: 340px; background: #0f172a; border: 1px solid var(--border); border-radius: 8px; }
+    .plot-3d { width: 100%; height: 420px; background: #0f172a; border: 1px solid var(--border); border-radius: 8px; }
+    .table-wrap { overflow-x: auto; margin-top: 10px; max-height: 220px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { padding: 7px 8px; text-align: center; border-bottom: 1px solid var(--border); }
+    th { background: #0f172a; color: var(--muted); position: sticky; top: 0; }
+    .note { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
+    .filter-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
+    .filter-row select { width: auto; min-width: 130px; padding: 6px 8px; font-size: 0.85rem; }
   </style>
 </head>
 <body>
   <div class="wrap">
+    <!-- GİRİŞ KARTI -->
     <div class="card">
-      <h1>Wenner ERT Görünür Özdirenç</h1>
-      <p class="sub">Formül: ρa = 2π · a · (V / I) &nbsp;|&nbsp; Girişler otomatik olarak V ve A birimine çevrilir.</p>
+      <h1>Wenner ERT 2D / 3D Analiz</h1>
+      <p class="sub">ρa = 2π · a · (V / I) &nbsp;|&nbsp; Derinlik: z ≈ 0.52 · a &nbsp;|&nbsp; Çoklu ölçüm otomatik birleştirilir.</p>
       <div class="grid">
+        <label>Hat Konumu X (m)
+          <input id="xVal" type="number" step="any" value="0" />
+        </label>
+        <label>Hat / Sıra Y (m)
+          <input id="yVal" type="number" step="any" value="0" />
+        </label>
         <label>Elektrot Aralığı a (m)
           <input id="aVal" type="number" step="any" value="2" />
         </label>
@@ -67,28 +89,64 @@
           </div>
         </label>
       </div>
+
       <div class="btns">
-        <button id="calcBtn">Hesapla ve Ekle</button>
-        <button class="sec" id="clearBtn">Listeyi Temizle</button>
+        <button id="addBtn">Hesapla ve Ekle</button>
+        <button class="ok" id="sampleBtn">Örnek 2D/3D Yükle</button>
+        <button class="sec" id="csvBtn">CSV İndir</button>
+        <button class="danger" id="clearBtn">Tümünü Temizle</button>
       </div>
+
       <div class="kpi">
-        <div class="box"><span>Direnç R (V / I)</span><strong id="rOut">-</strong></div>
+        <div class="box"><span>Direnç R (V/I)</span><strong id="rOut">-</strong></div>
         <div class="box"><span>K Faktörü (2πa)</span><strong id="kOut">-</strong></div>
-        <div class="box"><span>Görünür ρa (Ω·m)</span><strong id="rhoOut">-</strong></div>
-        <div class="box"><span>Tahmini Derinlik (~0.52a)</span><strong id="zOut">-</strong></div>
+        <div class="box"><span>Görünür ρa</span><strong id="rhoOut">-</strong></div>
+        <div class="box"><span>Tahmini Derinlik z</span><strong id="zOut">-</strong></div>
+        <div class="box"><span>Kayıtlı Ölçüm</span><strong id="cntOut">0</strong></div>
       </div>
     </div>
 
+    <!-- 2D GRAFİK -->
     <div class="card">
-      <canvas id="chart" width="740" height="240"></canvas>
-      <label style="margin-top:10px;">Ölçüm Kayıtları (a, R, ρa, z)
-        <textarea id="logArea" rows="5" readonly></textarea>
-      </label>
+      <div class="filter-row">
+        <h2 style="margin:0;">2D Kesit (Pseudosection: X - Derinlik z)</h2>
+        <select id="yFilter">
+          <option value="all">Tüm Y Hatları</option>
+        </select>
+      </div>
+      <div id="plot2d" class="plot-box"></div>
+      <p class="note">Mavi = Düşük özdirenç (nemli/kil/metalik), Kırmızı = Yüksek özdirenç (kuru kaya/boşluk).</p>
+    </div>
+
+    <!-- 3D GRAFİK -->
+    <div class="card">
+      <h2>3D Görünür Özdirenç Dağılımı (X - Y - Derinlik z)</h2>
+      <div id="plot3d" class="plot-3d"></div>
+      <p class="note">Grafiği parmağınla döndürebilir ve yakınlaştırabilirsin. En iyi 3D görünüm için farklı Y (paralel hat) değerleri gir.</p>
+    </div>
+
+    <!-- ÖLÇÜM TABLOSU -->
+    <div class="card">
+      <h2>Kayıtlı Ölçümler</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th><th>X (m)</th><th>Y (m)</th><th>a (m)</th><th>z (m)</th><th>R (Ω)</th><th>ρa (Ω·m)</th><th>Sil</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
     </div>
   </div>
 
   <script>
-    const rows = [];
+    const STORAGE_KEY = "wenner_ert_2d3d_rows_v1";
+    let rows = [];
+
+    const xEl = document.getElementById("xVal");
+    const yEl = document.getElementById("yVal");
     const aEl = document.getElementById("aVal");
     const vEl = document.getElementById("vVal");
     const vUnitEl = document.getElementById("vUnit");
@@ -98,32 +156,26 @@
     const kOut = document.getElementById("kOut");
     const rhoOut = document.getElementById("rhoOut");
     const zOut = document.getElementById("zOut");
-    const logArea = document.getElementById("logArea");
-    const canvas = document.getElementById("chart");
-    const ctx = canvas.getContext("2d");
+    const cntOut = document.getElementById("cntOut");
+    const yFilter = document.getElementById("yFilter");
+    const tbody = document.getElementById("tbody");
 
-    function drawChart() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.strokeStyle = "#334155";
-      ctx.strokeRect(48, 16, canvas.width - 68, canvas.height - 46);
-      if (!rows.length) return;
-      const maxR = Math.max(...rows.map(r => r.rho), 1);
-      ctx.strokeStyle = "#38bdf8";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      rows.forEach((r, idx) => {
-        const x = 48 + (rows.length === 1 ? 0 : (idx / (rows.length - 1)) * (canvas.width - 68));
-        const y = 16 + (1 - r.rho / maxR) * (canvas.height - 46);
-        if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      });
-      ctx.stroke();
+    function loadRows() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) rows = JSON.parse(saved);
+      } catch (e) { rows = []; }
     }
 
-    function calculate(addRow) {
+    function saveRows() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(rows)); } catch (e) {}
+    }
+
+    function previewCalc() {
       const a = parseFloat(aEl.value);
       const vRaw = parseFloat(vEl.value);
       const iRaw = parseFloat(iEl.value);
-      if (!(a > 0) || !(iRaw !== 0) || Number.isNaN(vRaw)) return;
+      if (!(a > 0) || !(iRaw !== 0) || Number.isNaN(vRaw)) return null;
 
       const vVolts = vUnitEl.value === "mV" ? vRaw / 1000 : vRaw;
       const iAmps = iUnitEl.value === "mA" ? iRaw / 1000 : iRaw;
@@ -136,25 +188,198 @@
       kOut.textContent = k.toFixed(2) + " m";
       rhoOut.textContent = rho.toFixed(2) + " Ω·m";
       zOut.textContent = z.toFixed(2) + " m";
-
-      if (addRow) {
-        rows.push({ a, rOhm, rho, z });
-        logArea.value = rows
-          .map((r, n) => `#${n + 1}  a=${r.a}m  R=${r.rOhm.toFixed(4)}Ω  z≈${r.z.toFixed(2)}m  ρa=${r.rho.toFixed(2)} Ω·m`)
-          .join("\n");
-        drawChart();
-      }
+      return { a, rOhm, rho, z };
     }
 
-    document.getElementById("calcBtn").addEventListener("click", () => calculate(true));
-    document.getElementById("clearBtn").addEventListener("click", () => {
-      rows.length = 0;
-      logArea.value = "";
-      drawChart();
+    function updateYFilter() {
+      const prev = yFilter.value;
+      const ys = [...new Set(rows.map(r => r.y))].sort((a, b) => a - b);
+      yFilter.innerHTML = `<option value="all">Tüm Y Hatları</option>` +
+        ys.map(y => `<option value="${y}">Y = ${y} m</option>`).join("");
+      if (prev === "all" || ys.map(String).includes(prev)) yFilter.value = prev;
+    }
+
+    function renderTable() {
+      cntOut.textContent = rows.length;
+      tbody.innerHTML = rows.map((r, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${r.x}</td>
+          <td>${r.y}</td>
+          <td>${r.a}</td>
+          <td>${r.z.toFixed(2)}</td>
+          <td>${r.rOhm.toFixed(3)}</td>
+          <td><b>${r.rho.toFixed(1)}</b></td>
+          <td><button class="danger" style="padding:3px 7px;font-size:0.75rem;" onclick="deleteRow(${i})">X</button></td>
+        </tr>
+      `).join("");
+    }
+
+    function deleteRow(idx) {
+      rows.splice(idx, 1);
+      saveRows();
+      refreshAll();
+    }
+
+    function renderPlots() {
+      const layoutBase = {
+        paper_bgcolor: "#0f172a",
+        plot_bgcolor: "#0f172a",
+        font: { color: "#f8fafc", size: 11 },
+        margin: { l: 48, r: 20, t: 24, b: 42 }
+      };
+
+      if (!rows.length || typeof Plotly === "undefined") {
+        if (typeof Plotly !== "undefined") {
+          Plotly.purge("plot2d");
+          Plotly.purge("plot3d");
+        }
+        return;
+      }
+
+      // 2D GRAFİK
+      const filtered = yFilter.value === "all"
+        ? rows
+        : rows.filter(r => String(r.y) === yFilter.value);
+
+      const x2 = filtered.map(r => r.x);
+      const z2 = filtered.map(r => r.z);
+      const c2 = filtered.map(r => r.rho);
+
+      const traces2d = [];
+      if (new Set(x2).size >= 2 && new Set(z2).size >= 2) {
+        traces2d.push({
+          type: "contour",
+          x: x2,
+          y: z2,
+          z: c2,
+          colorscale: "Jet",
+          contours: { coloring: "heatmap", showlabels: false },
+          colorbar: { title: "Ω·m", thickness: 12 },
+          hovertemplate: "X: %{x}m<br>z: %{y:.2f}m<br>ρa: %{z:.1f} Ω·m<extra></extra>"
+        });
+      }
+      traces2d.push({
+        type: "scatter",
+        mode: "markers",
+        x: x2,
+        y: z2,
+        marker: {
+          size: 9,
+          color: c2,
+          colorscale: "Jet",
+          line: { color: "#ffffff", width: 1 },
+          showscale: !(new Set(x2).size >= 2 && new Set(z2).size >= 2),
+          colorbar: { title: "Ω·m", thickness: 12 }
+        },
+        hovertemplate: "X: %{x}m<br>z: %{y:.2f}m<br>ρa: %{marker.color:.1f} Ω·m<extra></extra>"
+      });
+
+      Plotly.newPlot("plot2d", traces2d, {
+        ...layoutBase,
+        xaxis: { title: "Hat Konumu X (m)", gridcolor: "#334155" },
+        yaxis: { title: "Derinlik z (m)", autorange: "reversed", gridcolor: "#334155" }
+      }, { responsive: true, displayModeBar: false });
+
+      // 3D GRAFİK
+      const x3 = rows.map(r => r.x);
+      const y3 = rows.map(r => r.y);
+      const z3 = rows.map(r => r.z);
+      const c3 = rows.map(r => r.rho);
+
+      Plotly.newPlot("plot3d", [{
+        type: "scatter3d",
+        mode: "markers",
+        x: x3,
+        y: y3,
+        z: z3,
+        marker: {
+          size: 8,
+          color: c3,
+          colorscale: "Jet",
+          opacity: 0.92,
+          colorbar: { title: "Ω·m", thickness: 12 }
+        },
+        hovertemplate: "X: %{x}m<br>Y: %{y}m<br>z: %{z:.2f}m<br>ρa: %{marker.color:.1f} Ω·m<extra></extra>"
+      }], {
+        ...layoutBase,
+        margin: { l: 0, r: 0, t: 10, b: 0 },
+        scene: {
+          bgcolor: "#0f172a",
+          xaxis: { title: "X (m)", gridcolor: "#334155", backgroundcolor: "#0f172a" },
+          yaxis: { title: "Y (m)", gridcolor: "#334155", backgroundcolor: "#0f172a" },
+          zaxis: { title: "Derinlik z (m)", autorange: "reversed", gridcolor: "#334155", backgroundcolor: "#0f172a" }
+        }
+      }, { responsive: true, displayModeBar: false });
+    }
+
+    function refreshAll() {
+      updateYFilter();
+      renderTable();
+      renderPlots();
+    }
+
+    document.getElementById("addBtn").addEventListener("click", () => {
+      const calc = previewCalc();
+      if (!calc) return;
+      const x = parseFloat(xEl.value) || 0;
+      const y = parseFloat(yEl.value) || 0;
+      rows.push({ x, y, ...calc });
+      saveRows();
+      refreshAll();
     });
-    vUnitEl.addEventListener("change", () => calculate(false));
-    iUnitEl.addEventListener("change", () => calculate(false));
-    calculate(false);
+
+    document.getElementById("sampleBtn").addEventListener("click", () => {
+      rows = [];
+      const ys = [0, 4, 8];
+      const xs = [0, 2, 4, 6, 8, 10];
+      const as = [1, 2, 3, 4];
+      ys.forEach(y => {
+        xs.forEach(x => {
+          as.forEach(a => {
+            const z = 0.52 * a;
+            // Ortada yüksek özdirençli bir anomali (ör. boşluk/kaya) simülasyonu
+            const dist = Math.hypot(x - 5, y - 4, (z - 1.5) * 2);
+            const rho = 25 + 140 * Math.exp(-(dist * dist) / 8);
+            const k = 2 * Math.PI * a;
+            const rOhm = rho / k;
+            rows.push({ x, y, a, z, rOhm, rho });
+          });
+        });
+      });
+      saveRows();
+      refreshAll();
+    });
+
+    document.getElementById("csvBtn").addEventListener("click", () => {
+      if (!rows.length) return;
+      const header = "No,X_m,Y_m,a_m,z_m,R_ohm,rho_a_ohm_m\n";
+      const body = rows.map((r, i) =>
+        `${i + 1},${r.x},${r.y},${r.a},${r.z.toFixed(3)},${r.rOhm.toFixed(5)},${r.rho.toFixed(3)}`
+      ).join("\n");
+      const blob = new Blob([header + body], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "wenner_ert_olcumler.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      if (!confirm("Tüm kayıtlı ölçümler silinsin mi?")) return;
+      rows = [];
+      saveRows();
+      refreshAll();
+    });
+
+    yFilter.addEventListener("change", renderPlots);
+    [aEl, vEl, iEl, vUnitEl, iUnitEl].forEach(el => el.addEventListener("input", previewCalc));
+    [vUnitEl, iUnitEl].forEach(el => el.addEventListener("change", previewCalc));
+
+    loadRows();
+    previewCalc();
+    refreshAll();
   </script>
 </body>
 </html>
