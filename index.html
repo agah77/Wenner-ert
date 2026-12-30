@@ -67,6 +67,17 @@
       line-height: 1.45;
     }
     #ertAlertDetail { margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+    .interp-box {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #111827;
+      border: 1px dashed #475569;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #e2e8f0;
+    }
+    .interp-title { font-weight: 700; color: #38bdf8; margin-bottom: 4px; }
     canvas {
       width: 100%;
       height: 360px;
@@ -130,6 +141,10 @@
       <strong id="ertAlertTitle">Skala Uyarısı:</strong>
       <span id="ertAlertText">Henüz yeterli ölçüm yok.</span>
       <div id="ertAlertDetail"></div>
+      <div class="interp-box" id="ertInterpBox">
+        <div class="interp-title">Grafik Okuması (İhtimal / Ön Değerlendirme)</div>
+        <div id="ertInterpText">Ölçüm eklendiğinde veya örnek veri yüklendiğinde boşluk, metal, killi toprak, temel ve kaya ihtimalleri burada özetlenir.</div>
+      </div>
     </div>
 
     <div class="card">
@@ -138,7 +153,7 @@
         <select id="yFilter"><option value="ALL">Tüm Y Hatları</option></select>
       </div>
       <canvas id="canvas2d" width="900" height="360"></canvas>
-      <div class="legend">Mavi = Düşük özdirenç, Yeşil/Sarı = Orta, Kırmızı = Yüksek özdirenç. Beyaz halkalar ölçüm noktalarıdır.</div>
+      <div class="legend">Mavi = Düşük özdirenç (nemli/killi zemin veya metalik etki), Yeşil/Sarı = Geçiş, Kırmızı = Yüksek özdirenç (kaya, temel, kuru dolgu veya boşluk ihtimali). Beyaz halkalar ölçüm noktalarıdır.</div>
     </div>
 
     <div class="card">
@@ -196,12 +211,80 @@
       return "rgb(225,30,30)";
     }
 
+    function buildGraphInterpretation(rows, yFilterVal) {
+      const valid = (rows || []).filter(r => Number.isFinite(r.rho) && r.rho > 0);
+      if (valid.length < 3) {
+        return "Yeterli veri yok. En az 3 farklı noktada/aralıkta ölçüm girin.";
+      }
+
+      const rhos = valid.map(r => r.rho);
+      const minRho = Math.min(...rhos);
+      const maxRho = Math.max(...rhos);
+      const medRho = computeMedian(rhos);
+      const peakHigh = [...valid].sort((a, b) => b.rho - a.rho)[0];
+      const peakLow = [...valid].sort((a, b) => a.rho - b.rho)[0];
+
+      const highRatio = peakHigh.rho / (medRho || 1);
+      const lowRatio = peakLow.rho / (medRho || 1);
+
+      const highAtPeakX = valid.filter(r => Math.abs(r.x - peakHigh.x) <= Math.max(1.5, peakHigh.a * 0.6) && r.rho >= medRho * 1.5);
+      const verticalSpread = highAtPeakX.length >= 2;
+
+      const yNote = yFilterVal === "ALL"
+        ? "Tüm Y hatları birleşik görünüyor; dikey sütun etkisi Y ortalamasından/izdüşümünden kaynaklanabilir. Tek bir Y hattı seçerek doğrulayın."
+        : `${yFilterVal} hattı tek başına inceleniyor.`;
+
+      const scores = {
+        "Kaya": 1,
+        "Temel": 1,
+        "Boşluk": 1,
+        "Killi toprak": 1,
+        "Metal": 1
+      };
+
+      if (highRatio >= 2.2) {
+        scores["Kaya"] += 3;
+        scores["Temel"] += verticalSpread ? 2 : 3;
+        scores["Boşluk"] += highRatio >= 3.0 ? 3 : 2;
+      } else if (highRatio >= 1.4) {
+        scores["Kaya"] += 2;
+        scores["Temel"] += 2;
+        scores["Boşluk"] += 1;
+      }
+
+      if (lowRatio <= 0.45) {
+        scores["Killi toprak"] += 3;
+        scores["Metal"] += lowRatio <= 0.25 ? 3 : 2;
+      } else if (lowRatio <= 0.7) {
+        scores["Killi toprak"] += 2;
+        scores["Metal"] += 1;
+      }
+
+      if (maxRho / minRho < 1.25) {
+        return `Homojen zemin: Tek bir sınıfa güçlü kayma yok (Kaya/Killi toprak dengeli). ${yNote}`;
+      }
+
+      const ranked = Object.entries(scores)
+        .sort((a, b) => b[1] - a[1])
+        .map(([k, s]) => `${k} (${s}/7)`);
+
+      const focusLine = highRatio >= 2.2
+        ? `Yüksek direnç odağı X=${peakHigh.x}m, Y=${peakHigh.y}m, z≈${peakHigh.z.toFixed(2)}m civarında (${peakHigh.rho.toFixed(1)} Ω·m). ${verticalSpread ? "Dikey uzanım belirgin; kaya veya temel/dolgu olasılığı artar." : "Sınırlı odak; temel veya boşluk ihtimali kontrol edilmeli."}`
+        : `Düşük direnç odağı X=${peakLow.x}m, Y=${peakLow.y}m, z≈${peakLow.z.toFixed(2)}m civarında (${peakLow.rho.toFixed(1)} Ω·m). Nemli/killi zemin veya iletken/metalik etki olasılığı öne çıkıyor.`;
+
+      return `${focusLine} Öncelik sırası: ${ranked.join(" > ")}. ${yNote} (Uyarı: ERT tek başına kesin isim koymaz; saha/çapraz kontrol şarttır.)`;
+    }
+
     function evaluateColorScaleAlert(rows) {
       const box = document.getElementById("ertColorAlert");
       const title = document.getElementById("ertAlertTitle");
       const text = document.getElementById("ertAlertText");
       const detail = document.getElementById("ertAlertDetail");
+      const interp = document.getElementById("ertInterpText");
+      const yFilterVal = document.getElementById("yFilter")?.value || "ALL";
       const valid = (rows || []).filter(r => Number.isFinite(r.rho) && r.rho > 0);
+
+      interp.textContent = buildGraphInterpretation(valid, yFilterVal);
 
       if (valid.length < 3) {
         box.style.borderColor = "#475569";
@@ -239,7 +322,7 @@
           ? "Kırmızı / Sarı Skala (Yüksek Direnç — Bölgesel Anomali): "
           : "Kırmızı / Sarı Skala (Yüksek Direnç — Tekil Odak): ";
         text.textContent = reg
-          ? "Çevreye göre yüksek direnç (kuru dolgu, kaya, temel veya boşluk ihtimali; kesin ayrım için doğrulama gerekir)."
+          ? "Çevreye göre yüksek direnç (kaya, temel, kuru dolgu veya boşluk ihtimali; kesin ayrım için doğrulama gerekir)."
           : "Tek noktada sıçrama (temas direnci, kablo veya gürültü ihtimali).";
       } else if (low.length > high.length && peakLow.rho <= medRho * 0.5) {
         const reg = hasSupport(peakLow, low);
@@ -248,7 +331,7 @@
           ? "Mavi Skala (Düşük Direnç — Bölgesel İletkenlik): "
           : "Mavi Skala (Düşük Direnç — Lokal Odak): ";
         text.textContent = reg
-          ? "Çevreye göre düşük direnç (nem, killi zemin veya iletken tabaka ihtimali)."
+          ? "Çevreye göre düşük direnç (killi toprak, nem veya metalik/iletken etki ihtimali)."
           : "Tek noktada düşüş (lokal ıslaklık veya ölçüm hatası ihtimali).";
       } else {
         box.style.borderColor = "#22c55e";
@@ -296,7 +379,7 @@
       ctx.font = "11px sans-serif";
       ctx.fillText(`${maxVal.toFixed(0)}`, x + w + 6, y + 10);
       ctx.fillText(`${((minVal + maxVal) / 2).toFixed(0)}`, x + w + 6, y + h / 2 + 4);
-      ctx.fillText(`${minVal.toFixed(0)} Ω·m`, x + w + 6, y + h);
+      ctx.fillText(`${minVal.toFixed(0)}`, x + w + 6, y + h);
     }
 
     function render2D() {
@@ -309,7 +392,7 @@
       const rows = yVal === "ALL" ? measurements : measurements.filter(m => String(m.y) === yVal);
       if (!rows.length) return;
 
-      const padL = 56, padR = 92, padT = 20, padB = 34;
+      const padL = 62, padR = 76, padT = 20, padB = 34;
       const plotW = W - padL - padR, plotH = H - padT - padB;
 
       const xs = rows.map(r => r.x), zs = rows.map(r => r.z), rhos = rows.map(r => r.rho);
@@ -339,21 +422,22 @@
       }
 
       ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.5;
       for (const r of rows) {
         const px = padL + ((r.x - minX) / (maxX - minX)) * plotW;
         const py = padT + ((r.z - minZ) / (maxZ - minZ)) * plotH;
         ctx.beginPath();
-        ctx.arc(px, py, 4, 0, Math.PI * 2);
+        ctx.arc(px, py, 3.5, 0, Math.PI * 2);
         ctx.stroke();
       }
 
       ctx.fillStyle = "#cbd5e1";
       ctx.font = "11px sans-serif";
-      ctx.fillText(`z: ${minZ.toFixed(2)}m`, 6, padT + 10);
-      ctx.fillText(`z: ${maxZ.toFixed(2)}m`, 6, padT + plotH);
-      ctx.fillText(`X: ${minX.toFixed(1)}`, padL, H - 10);
-      ctx.fillText(`X: ${maxX.toFixed(1)} m`, padL + plotW - 42, H - 10);
-      drawColorBar(ctx, W - padR + 18, padT, 16, plotH, minR, maxR);
+      ctx.fillText(`z:${minZ.toFixed(2)}m`, 6, padT + 10);
+      ctx.fillText(`z:${maxZ.toFixed(2)}m`, 6, padT + plotH);
+      ctx.fillText(`X:${minX.toFixed(1)}`, padL, H - 10);
+      ctx.fillText(`X:${maxX.toFixed(1)} m`, padL + plotW - 44, H - 10);
+      drawColorBar(ctx, W - padR + 14, padT, 14, plotH, minR, maxR);
     }
 
     function render3D() {
@@ -405,7 +489,7 @@
       ctx.fillStyle = "#cbd5e1";
       ctx.font = "11px sans-serif";
       ctx.fillText(`X:${minX}..${maxX}m Y:${minY}..${maxY}m z:${minZ.toFixed(2)}..${maxZ.toFixed(2)}m`, 14, 20);
-      drawColorBar(ctx, W - 74, 26, 16, H - 52, minR, maxR);
+      drawColorBar(ctx, W - 64, 26, 14, H - 52, minR, maxR);
     }
 
     function saveAndRender(last = null) {
@@ -481,7 +565,10 @@
       saveAndRender(null);
     });
 
-    document.getElementById("yFilter").addEventListener("change", render2D);
+    document.getElementById("yFilter").addEventListener("change", () => {
+      evaluateColorScaleAlert(measurements);
+      render2D();
+    });
     document.getElementById("resetAngleBtn").addEventListener("click", () => { yaw = 0.65; pitch = 0.42; render3D(); });
 
     const c3 = document.getElementById("canvas3d");
@@ -503,4 +590,5 @@
   </script>
 </body>
 </html>
+
 
